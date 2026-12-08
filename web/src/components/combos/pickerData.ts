@@ -220,19 +220,16 @@ export function resolveModelPickerGroups(
     )
     const hasHardcoded = live ? live.length > 0 : (rawModels || []).length > 0
 
-    // Upstream parity (ModelSelectModal.js): custom models registered via
-    // /api/models/custom for this provider (only aliasName === modelId shown
-    // when hardcoded models exist — the "Add Model" button pattern).
+    // Registered custom models (via /api/models/custom) are selectable even
+    // when their display name differs from the id; hiding them when a built-in
+    // catalog exists made named custom models unreachable in combos.
     const customs = (extras.customModels || []).filter(
       (m) => m.providerAlias === alias && m.id && !hardcodedIds.has(m.id)
     )
-    const validCustoms = customs.filter((m) => {
+    const visibleCustoms = customs.filter((m) => {
       if (!m.type || m.type === 'llm') return true
       return !MEDIA_KINDS[m.type]
     })
-    const visibleCustoms = hasHardcoded
-      ? validCustoms.filter((m) => (m.name || m.id) === m.id)
-      : validCustoms
 
     // Upstream parity: aliases stored as {aliasName: "alias/modelId"}.
     const aliasEntries = Object.entries(extras.modelAliases || {}).filter(

@@ -198,6 +198,40 @@ describe('pickerData', () => {
     assert.strictEqual(filtered[0].name, 'combo-wombo')
   })
 
+  // Regression: a registered custom model whose display name differs from its
+  // id must stay selectable next to a provider's built-in catalog. The old
+  // (name || id) === id gate hid exactly those entries for every catalog
+  // provider — proven here for kenari (ki) and openai, not Kenari alone.
+  it('shows named custom models alongside a built-in provider catalog', () => {
+    const cases = [
+      { provider: 'kenari', groupId: 'kenari', alias: 'ki' },
+      { provider: 'openai', groupId: 'openai', alias: 'openai' },
+    ]
+    for (const { provider, groupId, alias } of cases) {
+      const groups = resolveModelPickerGroups([conn(`${provider}-1`, provider, 1)], [], {
+        customModels: [
+          { providerAlias: alias, id: 'my-custom-llm', name: 'My Custom LLM', type: 'llm' },
+          { providerAlias: alias, id: 'plain-llm', name: 'plain-llm', type: 'llm' },
+          { providerAlias: alias, id: 'my-image-model', name: 'My Image Model', type: 'image' },
+        ],
+      })
+      const group = groups.find((g) => g.id === groupId)
+      assert.ok(group, `${provider} group must exist`)
+      assert.ok(
+        group.models.some((m) => m.value === `${alias}/my-custom-llm` && m.name === 'My Custom LLM'),
+        `${provider}: named custom model must be selectable next to the built-in catalog`,
+      )
+      assert.ok(group.models.some((m) => m.value === `${alias}/plain-llm`), `${provider}: unnamed custom model stays selectable`)
+      assert.strictEqual(
+        group.models.some((m) => m.value === `${alias}/my-image-model`),
+        false,
+        `${provider}: non-LLM custom models stay hidden from the LLM picker`,
+      )
+      // Built-in catalog entries remain alongside the customs.
+      assert.ok(group.models.length > 2, `${provider}: built-in catalog still listed`)
+    }
+  })
+
   // Upstream parity (ModelSelectModal.js 6a1573eb): a local / self-hosted
   // endpoint does not always need a stored API key, so gating the picker on
   // connections hid models the user had already added. A compatible node with
